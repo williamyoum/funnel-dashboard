@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Funnel CVR Recovery Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #09090E;
+    --surface: #0F1018;
+    --surface2: #13141C;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.04);
+    --text: #E2E4EF;
+    --dim: #5A6070;
+    --muted: #2E3140;
+    --accent: #F59E0B;
+    --green: #10B981;
+    --red: #EF4444;
+    --blue: #6C8EEF;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    min-height: 100vh;
+    padding: 40px 48px;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 40px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  .header h1 em { color: var(--accent); font-style: normal; }
+  .header .sub {
+    font-size: 10px;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-top: 6px;
+  }
+  .tags { display: flex; gap: 10px; align-items: center; padding-top: 4px; }
+  .tag {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    padding: 5px 11px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  .tag.base { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.25); color: var(--accent); }
+  .tag.curr { background: rgba(108,142,239,0.08); border-color: rgba(108,142,239,0.25); color: var(--blue); }
+  .vs { font-size: 10px; color: var(--dim); }
+
+  /* ── SUMMARY CARDS ── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 48px;
+  }
+  .s-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 20px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .s-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .s-card.good::after { background: var(--green); }
+  .s-card.warn::after { background: var(--accent); }
+  .s-card.bad::after { background: var(--red); }
+  .s-card .lbl {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--dim);
+    margin-bottom: 14px;
+  }
+  .s-card .big {
+    font-family: 'Syne', sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .s-card .curr-val {
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+  .s-card.good .curr-val { color: var(--green); }
+  .s-card.warn .curr-val { color: var(--accent); }
+  .s-card.bad .curr-val { color: var(--red); }
+  .bar-track {
+    height: 3px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .bar-fill { height: 100%; border-radius: 2px; transition: width 1.2s cubic-bezier(.4,0,.2,1); }
+  .s-card .rec-label { font-size: 10px; }
+  .s-card.good .rec-label { color: var(--green); }
+  .s-card.warn .rec-label { color: var(--accent); }
+  .s-card.bad .rec-label { color: var(--red); }
+
+  /* ── TABLE ── */
+  .section-lbl {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--dim);
+    margin-bottom: 14px;
+  }
+  .tbl { width: 100%; border-collapse: collapse; }
+  .tbl th {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 400;
+    color: var(--dim);
+    padding: 8px 14px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .tbl th:first-child { text-align: left; }
+  .tbl th.ctr { text-align: center; }
+  .tbl td {
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--border2);
+    vertical-align: middle;
+  }
+  .tbl tr:last-child td { border-bottom: none; }
+  .tbl tbody tr:hover td { background: rgba(255,255,255,0.018); }
+  .tbl tr.total td {
+    background: rgba(245,158,11,0.04);
+    border-top: 1px solid rgba(245,158,11,0.15);
+    border-bottom: 1px solid rgba(245,158,11,0.15);
+  }
+  .ch-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .ch-vol {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--dim);
+    margin-top: 2px;
+  }
+  .step-cell { text-align: right; }
+  .rate-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+  .r-base { font-size: 11px; color: var(--dim); }
+  .r-arr { font-size: 9px; color: var(--muted); }
+  .r-curr { font-size: 12px; font-weight: 500; }
+  .r-curr.good { color: var(--green); }
+  .r-curr.warn { color: var(--accent); }
+  .r-curr.bad { color: var(--red); }
+  .r-curr.flat { color: var(--text); }
+  .delta-val { font-size: 9px; text-align: right; }
+
+  .ov-cell { text-align: right; }
+  .ov-curr {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .ov-base { font-size: 10px; color: var(--dim); margin-top: 1px; }
+  .ov-delta { font-size: 10px; margin-top: 2px; }
+  .mini-track {
+    width: 72px;
+    height: 3px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 5px 0 0 auto;
+  }
+  .mini-fill { height: 100%; border-radius: 2px; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 500;
+    min-width: 50px;
+    letter-spacing: 0.02em;
+  }
+  .pill.good { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.22); }
+  .pill.warn { background: rgba(245,158,11,0.12); color: var(--accent); border: 1px solid rgba(245,158,11,0.22); }
+  .pill.bad  { background: rgba(239,68,68,0.12);  color: var(--red);    border: 1px solid rgba(239,68,68,0.22); }
+
+  /* ── MIX SHIFT ── */
+  .mix-section {
+    margin-top: 48px;
+  }
+  .mix-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 14px;
+  }
+  .mix-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 22px 24px;
+  }
+  .mix-card h3 {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--dim);
+    font-weight: 700;
+    margin-bottom: 18px;
+  }
+  .mix-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .mix-ch { font-size: 11px; width: 140px; flex-shrink: 0; }
+  .mix-track {
+    flex: 1;
+    height: 5px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .mix-fill { height: 100%; border-radius: 3px; }
+  .mix-pct { font-size: 10px; color: var(--dim); width: 38px; text-align: right; }
+  .mix-d { font-size: 9px; width: 46px; text-align: right; font-weight: 500; }
+
+  /* ── LEGEND ── */
+  .legend {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--dim); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── FOOTNOTE ── */
+  .footnote {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--dim);
+    line-height: 1.9;
+  }
+  .footnote strong { color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Funnel CVR <em>Recovery</em></h1>
+    <div class="sub">Session → Quiz Start → Completion → Order Completed</div>
+  </div>
+  <div class="tags">
+    <div class="tag base">Baseline · Sep 5 – Nov 27 '25 (~12 wks)</div>
+    <div class="vs">vs</div>
+    <div class="tag curr">Current · Jan 25 – Feb 24 '26 (L30D)</div>
+  </div>
+</div>
+
+<div class="summary-grid" id="summaryGrid"></div>
+
+<div class="section-lbl">All Channels — Funnel Step Breakdown</div>
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>≥ 95% recovered</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>80–94% recovered</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>&lt; 80% recovered</div>
+</div>
+
+<table class="tbl">
+  <thead>
+    <tr>
+      <th style="width:190px">Channel</th>
+      <th>Session → Quiz Start</th>
+      <th>Quiz Start → Completion</th>
+      <th>Completion → Order</th>
+      <th>Overall CVR</th>
+      <th class="ctr">Recovery</th>
+    </tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+
+<div class="mix-section">
+  <div class="section-lbl">Channel Session Mix Shift</div>
+  <div class="mix-grid">
+    <div class="mix-card">
+      <h3>Baseline · Sep–Nov (% of total sessions)</h3>
+      <div id="mixBase"></div>
+    </div>
+    <div class="mix-card">
+      <h3>Current · Jan 25 – Feb 24 (% of total sessions · Δ vs baseline)</h3>
+      <div id="mixCurr"></div>
+    </div>
+  </div>
+</div>
+
+<div class="footnote">
+  <strong>Recovery %</strong> = Current CVR ÷ Baseline CVR × 100 &nbsp;·&nbsp;
+  <strong>Baseline</strong> = Sep 5–Nov 27 2025 aggregate (83 days, ~114K sessions/week avg) &nbsp;·&nbsp;
+  <strong>Current</strong> = Jan 25–Feb 24 2026 (L30D, 580K sessions)<br>
+  Volume difference may reflect channel mix shifts or traffic quality changes at scale. Rates are comparable; context differs.
+</div>
+
+<script>
+const data = [
+  { name:'Total', total:true,
+    b:{s:1361107,qs:399880,qc:274831,o:46941},
+    c:{s:580554, qs:145585,qc:97922, o:16798} },
+  { name:'Meta',
+    b:{s:799801, qs:204081,qc:143972,o:19135},
+    c:{s:322085, qs:66192, qc:46060, o:5761} },
+  { name:'Other',
+    b:{s:295864, qs:77807, qc:47473, o:9719},
+    c:{s:132789, qs:27799, qc:16203, o:3359} },
+  { name:'Branded Search',
+    b:{s:105773, qs:58623, qc:40640, o:9302},
+    c:{s:43063,  qs:24348, qc:17516, o:4109} },
+  { name:'Non-Brand Search',
+    b:{s:73815,  qs:31127, qc:23186, o:3974},
+    c:{s:43244,  qs:17169, qc:11709, o:1856} },
+  { name:'Affiliate',
+    b:{s:47490,  qs:15193, qc:10894, o:2248},
+    c:{s:14951,  qs:4234,  qc:3080,  o:629} },
+  { name:'Email',
+    b:{s:23398,  qs:5084,  qc:2154,  o:725},
+    c:{s:18775,  qs:2911,  qc:1019,  o:307} },
+  { name:'Podcast',
+    b:{s:6015,   qs:3728,  qc:3143,  o:675},
+    c:{s:1554,   qs:900,   qc:717,   o:175} },
+  { name:'Referral',
+    b:{s:4994,   qs:1917,  qc:1494,  o:786},
+    c:{s:2238,   qs:827,   qc:626,   o:322} },
+  { name:'TV',
+    b:{s:3259,   qs:1860,  qc:1465,  o:229},
+    c:{s:504,    qs:388,   qc:303,   o:46} },
+  { name:'Organic',
+    b:{s:390,    qs:282,   qc:253,   o:111},
+    c:{s:706,    qs:462,   qc:402,   o:158} },
+  { name:'Inserts',
+    b:{s:168,    qs:99,    qc:84,    o:28},
+    c:{s:569,    qs:312,   qc:254,   o:73} },
+  { name:'Partnerships',
+    b:{s:127,    qs:79,    qc:73,    o:9},
+    c:{s:71,     qs:42,    qc:32,    o:3} },
+];
+
+const p = (n,d) => d>0 ? n/d*100 : 0;
+const f1 = v => v.toFixed(1)+'%';
+const f2 = v => v.toFixed(2)+'%';
+
+function calc(row) {
+  const {b,c} = row;
+  const steps = {
+    s2qs: {bv: p(b.qs,b.s), cv: p(c.qs,c.s)},
+    qs2qc:{bv: p(b.qc,b.qs),cv: p(c.qc,c.qs)},
+    qc2o: {bv: p(b.o,b.qc), cv: p(c.o,c.qc)},
+    ov:   {bv: p(b.o,b.s),  cv: p(c.o,c.s)},
+  };
+  for (const s of Object.values(steps)) {
+    s.d = s.cv - s.bv;
+    s.rec = s.bv > 0 ? s.cv/s.bv*100 : 100;
+  }
+  return steps;
+}
+
+function status(r) { return r>=95?'good':r>=80?'warn':'bad'; }
+function color(r)  { return r>=95?'var(--green)':r>=80?'var(--accent)':'var(--red)'; }
+
+// Summary cards
+const totalM = calc(data[0]);
+const summaryDefs = [
+  {lbl:'Session → Quiz Start', key:'s2qs', fmt:f1},
+  {lbl:'Quiz Start → Completion', key:'qs2qc', fmt:f1},
+  {lbl:'Completion → Order', key:'qc2o', fmt:f1},
+  {lbl:'Overall Session → Order', key:'ov', fmt:f2},
+];
+const sg = document.getElementById('summaryGrid');
+for (const def of summaryDefs) {
+  const m = totalM[def.key];
+  const st = status(m.rec);
+  const cl = color(m.rec);
+  const sign = m.d>=0?'+':'';
+  const w = Math.min(m.rec,100).toFixed(1);
+  sg.innerHTML += `
+    <div class="s-card ${st}">
+      <div class="lbl">${def.lbl}</div>
+      <div class="big">${def.fmt(m.bv)}</div>
+      <div class="curr-val">→ ${def.fmt(m.cv)} now</div>
+      <div class="bar-track"><div class="bar-fill" style="width:0%;background:${cl}" data-w="${w}"></div></div>
+      <div class="rec-label">${sign}${m.d.toFixed(1)}pp &nbsp;·&nbsp; ${m.rec.toFixed(0)}% recovered</div>
+    </div>`;
+}
+
+// Table rows
+const tbody = document.getElementById('tbody');
+for (const row of data) {
+  const m = calc(row);
+  const os = status(m.ov.rec);
+  const oc = color(m.ov.rec);
+  const miniW = Math.min(m.ov.rec, 120)/120*100;
+
+  const stepHtml = (step, fmt) => {
+    const st = status(step.rec);
+    const sign = step.d>=0?'+':'';
+    const cl = color(step.rec);
+    return `
+      <td class="step-cell">
+        <div class="rate-row">
+          <span class="r-base">${fmt(step.bv)}</span>
+          <span class="r-arr">→</span>
+          <span class="r-curr ${st}">${fmt(step.cv)}</span>
+        </div>
+        <div class="delta-val" style="color:${cl}">${sign}${step.d.toFixed(1)}pp</div>
+      </td>`;
+  };
+
+  const volK = n => n>=1000 ? (n/1000).toFixed(0)+'K' : n;
+  const tr = document.createElement('tr');
+  if (row.total) tr.className = 'total';
+  tr.innerHTML = `
+    <td>
+      <div class="ch-name">${row.name}</div>
+      <div class="ch-vol">${volK(row.c.s)} vs ${volK(row.b.s)} sessions</div>
+    </td>
+    ${stepHtml(m.s2qs, f1)}
+    ${stepHtml(m.qs2qc, f1)}
+    ${stepHtml(m.qc2o, f1)}
+    <td class="ov-cell">
+      <div class="ov-curr" style="color:${oc}">${f2(m.ov.cv)}</div>
+      <div class="ov-base">${f2(m.ov.bv)} baseline</div>
+      <div class="ov-delta" style="color:${oc}">${m.ov.d>=0?'+':''}${m.ov.d.toFixed(2)}pp</div>
+      <div class="mini-track"><div class="mini-fill" style="width:${miniW.toFixed(1)}%;background:${oc}"></div></div>
+    </td>
+    <td style="text-align:center">
+      <span class="pill ${os}">${m.ov.rec.toFixed(0)}%</span>
+    </td>`;
+  tbody.appendChild(tr);
+}
+
+// Mix shift
+const totalBase = data[0].b.s;
+const totalCurr = data[0].c.s;
+const channels = data.filter(r=>!r.total).sort((a,b)=>b.b.s-a.b.s);
+const maxPct = 65;
+
+function renderMix(id, useBase) {
+  const el = document.getElementById(id);
+  const sorted = [...channels].sort((a,b)=>(useBase?b.b.s-a.b.s:b.c.s-a.c.s));
+  for (const ch of sorted) {
+    const bpct = ch.b.s/totalBase*100;
+    const cpct = ch.c.s/totalCurr*100;
+    const pct  = useBase ? bpct : cpct;
+    const d    = cpct - bpct;
+    const dc   = d>0.5?'var(--green)':d<-0.5?'var(--red)':'var(--dim)';
+    const barColor = useBase ? 'var(--accent)' : 'var(--blue)';
+    const barW = (pct/maxPct*100).toFixed(1);
+    el.innerHTML += `
+      <div class="mix-row">
+        <span class="mix-ch">${ch.name}</span>
+        <div class="mix-track"><div class="mix-fill" style="width:${barW}%;background:${barColor}"></div></div>
+        <span class="mix-pct">${pct.toFixed(1)}%</span>
+        ${!useBase ? `<span class="mix-d" style="color:${dc}">${d>=0?'+':''}${d.toFixed(1)}pp</span>` : '<span class="mix-d"></span>'}
+      </div>`;
+  }
+}
+renderMix('mixBase', true);
+renderMix('mixCurr', false);
+
+// Animate bars on load
+setTimeout(() => {
+  document.querySelectorAll('[data-w]').forEach(el => {
+    el.style.width = el.dataset.w + '%';
+  });
+}, 100);
+</script>
+</body>
+</html>
